@@ -1,0 +1,337 @@
+﻿<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metin2 Farbverlauf Tool</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+body {
+    margin: 0;
+    background: #121418;
+    font-family: 'Inter', sans-serif;
+    color: #e4e6eb;
+}
+
+.main {
+    max-width: 800px;
+    margin: 80px auto;
+    padding: 35px;
+    background: #1a1f27;
+    border-radius: 18px;
+    border: 1px solid #2a303a;
+}
+
+h1 {
+    margin-top: 0;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.small {
+    font-size: 13px;
+    opacity: 0.6;
+    margin-bottom: 25px;
+}
+
+label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+    width: 100%;
+    margin-top: 6px;
+    margin-bottom: 18px;
+    padding: 11px;
+    background: #101317;
+    border: 1px solid #2f3642;
+    border-radius: 9px;
+    color: white;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: #5b8cff;
+}
+
+.colors {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.colors input {
+    width: 55px;
+    height: 38px;
+    border-radius: 8px;
+    border: none;
+    padding: 0;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+}
+
+button {
+    flex: 1;
+    padding: 11px;
+    border-radius: 9px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.15s ease;
+}
+
+.generate {
+    background: #5b8cff;
+    color: white;
+}
+
+.generate:hover {
+    background: #4a74d9;
+}
+
+.copy {
+    background: #2a303a;
+    color: white;
+}
+
+.copy:hover {
+    background: #343b47;
+}
+
+.preview {
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    margin: 30px 0;
+}
+
+textarea {
+    width: 100%;
+    height: 110px;
+    background: #101317;
+    border: 1px solid #2f3642;
+    border-radius: 9px;
+    padding: 10px;
+    color: white;
+    resize: none;
+}
+
+.footer {
+    margin-top: 25px;
+    text-align: center;
+    font-size: 13px;
+    opacity: 0.5;
+}
+</style>
+</head>
+
+<body>
+
+<div class="main">
+
+<h1>Metin2 Chat Farben-Generator</h1>
+<div class="small">Einfach Text rein, Farben auswählen, fertig kopieren.</div>
+
+<label>Dein Text</label>
+<input type="text" id="text" placeholder="z.B. Ich mag Yu :3">
+
+<label>Preset</label>
+<select id="preset">
+<option value="">-- optional --</option>
+<option value="pinkblue">Pink → Blau</option>
+<option value="fire">Feuer</option>
+<option value="ice">Eis</option>
+<option value="gold">Gold</option>
+<option value="rainbow">Regenbogen</option>
+<option value="emerald">Emerald</option>
+</select>
+
+<label>Wie viele Farben? (1–10)</label>
+<input type="number" id="count" min="1" max="10" value="3">
+
+<div class="colors" id="colorArea"></div>
+
+<div class="actions">
+<button class="generate" onclick="makeGradient()">Generieren</button>
+<button class="copy" onclick="copyResult()">Copy</button>
+</div>
+
+<div class="preview" id="preview"></div>
+<textarea id="result" readonly></textarea>
+
+<div class="footer">
+Add Me On Discord • yux3.
+</div>
+
+</div>
+
+<script>
+
+const presetColors = {
+    pinkblue: ["#ff00aa","#9900ff","#00a8ff"],
+    fire: ["#ff0000","#ff6600","#ffaa00"],
+    ice: ["#e0ffff","#7ddfff","#00bfff"],
+    gold: ["#fff2a6","#ffd700","#b8860b"],
+    rainbow: ["#ff0000","#ff7f00","#ffff00","#00ff00","#0000ff","#8b00ff"],
+    emerald: ["#50c878","#00a86b","#004d40"]
+};
+
+const colorArea = document.getElementById("colorArea");
+const countInput = document.getElementById("count");
+const presetSelect = document.getElementById("preset");
+
+function buildColorInputs(colors = null) {
+    colorArea.innerHTML = "";
+
+    let amount = parseInt(countInput.value);
+    if (amount < 1) amount = 1;
+    if (amount > 10) amount = 10;
+
+    for (let i = 0; i < amount; i++) {
+        const picker = document.createElement("input");
+        picker.type = "color";
+        picker.value = colors ? colors[i] : "#ff00ff";
+        colorArea.appendChild(picker);
+    }
+}
+
+function hexToRgb(hex) {
+    const num = parseInt(hex.slice(1), 16);
+    return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+    };
+}
+
+function rgbToHex(r, g, b) {
+    return r.toString(16).padStart(2, "0") +
+           g.toString(16).padStart(2, "0") +
+           b.toString(16).padStart(2, "0");
+}
+
+function generatePresetGradient(baseColors, targetCount) {
+
+    const rgbColors = baseColors.map(c => hexToRgb(c));
+    const result = [];
+
+    const steps = rgbColors.length - 1;
+
+    for (let i = 0; i < targetCount; i++) {
+
+        const ratio = i / (targetCount - 1 || 1);
+        const segment = Math.min(Math.floor(ratio * steps), steps - 1);
+        const blend = (ratio - segment / steps) * steps;
+
+        const c1 = rgbColors[segment];
+        const c2 = rgbColors[segment + 1];
+
+        const r = Math.round(c1.r + (c2.r - c1.r) * blend);
+        const g = Math.round(c1.g + (c2.g - c1.g) * blend);
+        const b = Math.round(c1.b + (c2.b - c1.b) * blend);
+
+        result.push("#" + rgbToHex(r, g, b));
+    }
+
+    return result;
+}
+
+presetSelect.addEventListener("change", () => {
+
+    const val = presetSelect.value;
+    if (!val) return;
+
+    const baseColors = presetColors[val];
+    const targetCount = parseInt(countInput.value);
+
+    const generated = generatePresetGradient(baseColors, targetCount);
+    buildColorInputs(generated);
+});
+
+countInput.addEventListener("change", () => {
+
+    const val = presetSelect.value;
+
+    if (val) {
+        const baseColors = presetColors[val];
+        const targetCount = parseInt(countInput.value);
+        const generated = generatePresetGradient(baseColors, targetCount);
+        buildColorInputs(generated);
+    } else {
+        buildColorInputs();
+    }
+});
+
+function makeGradient() {
+    const text = document.getElementById("text").value;
+    if (!text) return;
+
+    const pickers = document.querySelectorAll("#colorArea input");
+    const colors = [...pickers].map(p => hexToRgb(p.value));
+
+    let finalText = "";
+    let preview = "";
+
+    // 🔥 Wenn nur 1 Farbe ausgewählt ist
+    if (colors.length === 1) {
+
+        const hex = rgbToHex(colors[0].r, colors[0].g, colors[0].b).toUpperCase();
+
+        for (let i = 0; i < text.length; i++) {
+            finalText += `|cff${hex}${text[i]}`;
+            preview += `<span style="color:#${hex}">${text[i]}</span>`;
+        }
+
+        document.getElementById("result").value = finalText;
+        document.getElementById("preview").innerHTML = preview;
+        return;
+    }
+
+    const steps = colors.length - 1;
+
+    for (let i = 0; i < text.length; i++) {
+
+        const ratio = i / (text.length - 1 || 1);
+        const segment = Math.min(Math.floor(ratio * steps), steps - 1);
+        const blend = (ratio - segment / steps) * steps;
+
+        const c1 = colors[segment];
+        const c2 = colors[segment + 1];
+
+        const r = Math.round(c1.r + (c2.r - c1.r) * blend);
+        const g = Math.round(c1.g + (c2.g - c1.g) * blend);
+        const b = Math.round(c1.b + (c2.b - c1.b) * blend);
+
+        const hex = rgbToHex(r, g, b).toUpperCase();
+
+        finalText += `|cff${hex}${text[i]}`;
+        preview += `<span style="color:#${hex}">${text[i]}</span>`;
+    }
+
+    document.getElementById("result").value = finalText;
+    document.getElementById("preview").innerHTML = preview;
+}
+
+
+function copyResult() {
+    const field = document.getElementById("result");
+    field.select();
+    document.execCommand("copy");
+}
+
+buildColorInputs();
+
+</script>
+
+</body>
+</html>
